@@ -7,12 +7,18 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAccessor;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Test;
 
 import com.github.relucent.base.common.constant.ZoneIdConstant;
 
 public class TemporalAccessorUtilParseTest {
+
+    @After
+    public void after() {
+        ZoneUtil.setDefaultZoneId(null);
+    }
 
     // ===================== Unix 时间戳字符串 =====================
 
@@ -139,5 +145,87 @@ public class TemporalAccessorUtilParseTest {
         Assert.assertNull(TemporalAccessorUtil.parse("not-a-date"));
         Assert.assertNull(TemporalAccessorUtil.parse(""));
         Assert.assertNull(TemporalAccessorUtil.parse("   "));
+    }
+
+    // ===================== 非补零 / 灵活格式 =====================
+
+    @Test
+    public void testParseNonPaddedDate() {
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 0, 0),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("26-1-2")));
+        Assert.assertEquals(LocalDateTime.of(2099, 1, 2, 0, 0),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("99-1-2")));
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 0, 0),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("2026/1/2")));
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 0, 0),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("2026.1.2")));
+    }
+
+    @Test
+    public void testParseNonPaddedDateTime() {
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 1, 2, 3),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("26-1-2 1:2:3")));
+        LocalDateTime nano = TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("26-1-2T1:2:3.4"));
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 1, 2, 3, 400_000_000), nano);
+        LocalDateTime comma = TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("26-1-2 1:2:3,45"));
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 1, 2, 3, 450_000_000), comma);
+    }
+
+    @Test
+    public void testParseNonPaddedTimeOnly() {
+        ZoneUtil.setDefaultZoneId(ZoneIdConstant.UTC);
+        Assert.assertEquals(LocalDateTime.of(1970, 1, 1, 1, 2, 3), LocalDateTime
+                .ofInstant(TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("1:2:3")), ZoneIdConstant.UTC));
+        Assert.assertEquals(LocalDateTime.of(1970, 1, 1, 1, 2, 0), LocalDateTime
+                .ofInstant(TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("1:2")), ZoneIdConstant.UTC));
+        Assert.assertEquals(LocalDateTime.of(1970, 1, 1, 1, 2, 3, 450_000_000), LocalDateTime
+                .ofInstant(TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("1:2:3,45")), ZoneIdConstant.UTC));
+    }
+
+    @Test
+    public void testParseAmPmLowercaseWithDate() {
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 17, 2),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("2026-1-2 5:02 pm")));
+    }
+
+    @Test
+    public void testParseOffsetVariantsAndZone() {
+        ZoneUtil.setDefaultZoneId(ZoneIdConstant.UTC);
+        Assert.assertEquals(OffsetDateTime.of(2026, 1, 2, 1, 2, 3, 0, ZoneOffset.ofHours(8)),
+                OffsetDateTime.from(TemporalAccessorUtil.parse("2026-1-2T1:2:3+0800")));
+        Assert.assertEquals(OffsetDateTime.of(2026, 1, 2, 1, 2, 3, 0, ZoneOffset.ofHours(8)),
+                OffsetDateTime.from(TemporalAccessorUtil.parse("2026-1-2T1:2:3+08")));
+        // 文本自带时区区域时不受默认时区影响
+        Assert.assertEquals("2026-01-01T17:02:03Z",
+                TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("2026-1-2T1:2:3[Asia/Shanghai]")).toString());
+    }
+
+    @Test
+    public void testParseCompactAndPartial() {
+        Assert.assertEquals(LocalDateTime.of(2026, 11, 2, 12, 3, 4),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("20261102120304")));
+        Assert.assertEquals(LocalDateTime.of(2026, 11, 2, 12, 3, 4, 123_000_000),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("20261102120304123")));
+        Assert.assertEquals(LocalDateTime.of(2026, 11, 1, 0, 0),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("202611")));
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("2026")));
+    }
+
+    @Test
+    public void testParseUsChineseAndTextual() {
+        Assert.assertEquals(LocalDateTime.of(2025, 11, 14, 17, 2),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("11/14/2025 5:02 PM")));
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 1, 2, 3),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("2026年1月2日 1:2:3")));
+        Assert.assertEquals(LocalDateTime.of(2017, 6, 30, 14, 40),
+                TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse("30 Jun 2017 2:40 PM")));
+    }
+
+    @Test
+    public void testParseInvalidValuesReturnNull() {
+        Assert.assertNull(TemporalAccessorUtil.parse("2025-13-40"));
+        Assert.assertNull(TemporalAccessorUtil.parse("2025-11-14 25:00:00"));
+        Assert.assertNull(TemporalAccessorUtil.parse("2025/11/14T1:2:99"));
     }
 }

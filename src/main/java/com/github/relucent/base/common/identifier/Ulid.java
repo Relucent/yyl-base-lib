@@ -205,7 +205,9 @@ public final class Ulid implements Serializable, Comparable<Ulid> {
      * 在生成多个 ULIDs 时，它可以确保即便在同一毫秒内生成多个 ULIDs，它们依然有序。<br>
      * 内部维护一个“上次生成时间 + 随机种子”组合，当同一毫秒内生成多个 ULID 时，它保证第二个比第一个大（通过递增随机部分）<br>
      * <b>时钟回拨：</b>回拨幅度在 10000 毫秒（{@code CLOCK_DRIFT_TOLERANCE}）以内时，沿用上次的时间部分并递增随机部分以维持单调；<br>
-     * 回拨超过该容限时，会放弃单调性，直接以回拨后的时间生成新 ULID。
+     * 回拨超过该容限时，会放弃单调性，直接以回拨后的时间生成新 ULID。<br>
+     * <b>作用范围：</b>单调性由当前 JVM 进程内的全局状态保证，仅对同一进程内的连续调用有效；<br>
+     * 不同 JVM 进程或不同机器之间不保证有序，跨进程有序需依赖外部协调（如数据库序列）。
      * @return ULID对象
      */
     public static Ulid create() {

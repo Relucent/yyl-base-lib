@@ -4,9 +4,14 @@ import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoField;
+import java.time.temporal.TemporalAccessor;
+import java.time.temporal.TemporalQueries;
 import java.util.Date;
 import java.util.TimeZone;
 
@@ -105,7 +110,8 @@ public class DateUtil {
 	}
 
 	/**
-	 * 根据字符串解析日期
+	 * 根据字符串解析日期，支持 ISO、常见非补零格式（如 {@code 26-1-2}、{@code 1:2:3}）、Unix 时间戳等，<br>
+	 * 无法解析时回退到 {@link SimpleDateFormat} 的宽松解析。
 	 * @param source 日期字符串
 	 * @return 日期对象，如果不能正确解析返回 {@code null}
 	 */
@@ -125,11 +131,46 @@ public class DateUtil {
 		}
 		ZoneId zone = ObjectUtil.defaultIfNull(zoneId, ZoneUtil.getDefaultZoneId());
 		try {
+			Date date = parseByJavaTime(source.trim(), zone);
+			if (date != null) {
+				return date;
+			}
 			return forceParseDate(source, zone);
 		} catch (ParseException | RuntimeException e) {
 			// 宽容语义：无法解析（含非法模式等运行时异常）时返回 null，与历史行为保持一致
 			return null;
 		}
+	}
+
+	/**
+	 * 使用 java.time 的结构化快速解析，覆盖非补零数字、Unix 时间戳等格式。<br>
+	 * 无法解析时返回 {@code null}，由调用方回退到 SimpleDateFormat 的宽松解析。
+	 * @param source 已 trim 的日期字符串
+	 * @param zoneId 时区
+	 * @return 日期对象，无法解析时返回 {@code null}
+	 */
+	private static Date parseByJavaTime(String source, ZoneId zoneId) {
+		TemporalAccessor temporal;
+		try {
+			temporal = TemporalAccessorUtil.parse(source);
+		} catch (RuntimeException e) {
+			return null;
+		}
+		if (temporal == null) {
+			return null;
+		}
+		if (temporal instanceof Instant || temporal.isSupported(ChronoField.OFFSET_SECONDS)
+				|| temporal.query(TemporalQueries.zoneId()) != null) {
+            return Date.from(TemporalAccessorUtil.toInstant(temporal));
+		}
+		// 文本不含时区：按调用方指定的 zoneId 补齐；只有时间时补 1970-01-01
+		LocalDate date = temporal.isSupported(ChronoField.YEAR) //
+				? TemporalAccessorUtil.toLocalDate(temporal) //
+				: LocalDate.of(1970, 1, 1);
+		LocalTime time = temporal.isSupported(ChronoField.HOUR_OF_DAY) //
+				? TemporalAccessorUtil.toLocalTime(temporal) //
+				: LocalTime.MIDNIGHT;
+		return Date.from(date.atTime(time).atZone(zoneId).toInstant());
 	}
 
 	/**

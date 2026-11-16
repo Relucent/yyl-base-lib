@@ -12,6 +12,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -46,6 +47,11 @@ public class DateUtilTest {
             Date date = formater.parse(source);
             sample.put(source, date);
         }
+    }
+
+    @After
+    public void after() {
+        ZoneUtil.setDefaultZoneId(null);
     }
 
     @Test
@@ -219,6 +225,41 @@ public class DateUtilTest {
     public void testGetBeginEndNull() {
         Assert.assertNull(DateUtil.getBegin(null, DateUnit.DATE));
         Assert.assertNull(DateUtil.getEnd(null, DateUnit.DATE));
+    }
+
+    @Test
+    public void testParseDateNonPadded() {
+        ZoneId utc = ZoneId.of("UTC");
+        Assert.assertEquals("2026-01-02 01:02:03",
+                DateUtil.format(DateUtil.parseDate("26-1-2 1:2:3", utc), DateUtil.DATETIME_FORMAT, utc));
+        Assert.assertEquals("2026-01-02 01:02:03",
+                DateUtil.format(DateUtil.parseDate("2026/1/2 1:2:3", utc), DateUtil.DATETIME_FORMAT, utc));
+        Assert.assertEquals("2026-01-02 01:02:00",
+                DateUtil.format(DateUtil.parseDate("2026.1.2 1:2", utc), DateUtil.DATETIME_FORMAT, utc));
+        Assert.assertEquals("2026-01-02 17:02:00",
+                DateUtil.format(DateUtil.parseDate("2026-1-2 5:02 pm", utc), DateUtil.DATETIME_FORMAT, utc));
+    }
+
+    @Test
+    public void testParseDateFormatExtras() {
+        ZoneId utc = ZoneId.of("UTC");
+        // 纯时间按 1970-01-01 补齐
+        Assert.assertEquals("1970-01-01 01:02:03",
+                DateUtil.format(DateUtil.parseDate("1:2:3", utc), DateUtil.DATETIME_FORMAT, utc));
+        // 文本自带偏移量时保留绝对时刻
+        Assert.assertEquals("2026-01-01 17:02:03",
+                DateUtil.format(DateUtil.parseDate("2026-1-2T1:2:3+0800", utc), DateUtil.DATETIME_FORMAT, utc));
+        // Unix 时间戳
+        Assert.assertEquals(new Date(1700000000000L), DateUtil.parseDate("1700000000000", utc));
+        // 紧凑数字与不完整日期
+        Assert.assertEquals("2026-11-02 12:03:04",
+                DateUtil.format(DateUtil.parseDate("20261102120304", utc), DateUtil.DATETIME_FORMAT, utc));
+        Assert.assertEquals("2026-11-01 00:00:00",
+                DateUtil.format(DateUtil.parseDate("202611", utc), DateUtil.DATETIME_FORMAT, utc));
+        Assert.assertEquals("2026-01-01 00:00:00",
+                DateUtil.format(DateUtil.parseDate("2026", utc), DateUtil.DATETIME_FORMAT, utc));
+        // 非法日期回退 SimpleDateFormat 宽松解析
+        Assert.assertNotNull(DateUtil.parseDate("2025-13-40", utc));
     }
 
     /** 以日历字段方式断言时间，避免测试依赖运行环境的默认时区 */

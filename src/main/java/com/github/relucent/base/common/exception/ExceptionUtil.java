@@ -2,6 +2,9 @@ package com.github.relucent.base.common.exception;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import com.github.relucent.base.common.constant.CharConstant;
 import com.github.relucent.base.common.lang.StringUtil;
@@ -131,5 +134,22 @@ public class ExceptionUtil {
             builder.append(c);
         }
         return builder.toString();
+    }
+
+    /**
+     * 获取根异常
+     * @param throwable 要获取根异常的异常对象
+     * @return 异常的根异常
+     */
+    public static Throwable getRootCause(Throwable throwable) {
+        if (throwable == null) {
+            return null;
+        }
+        Throwable rootCause = throwable;
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+        while (rootCause.getCause() != null && seen.add(rootCause)) {
+            rootCause = rootCause.getCause();
+        }
+        return rootCause;
     }
 }
