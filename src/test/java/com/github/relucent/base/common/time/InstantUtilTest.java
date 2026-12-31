@@ -57,4 +57,11 @@ public class InstantUtilTest {
         Instant instant = InstantUtil.toInstant(source);
         Assert.assertEquals(source, new Date(instant.toEpochMilli()));
     }
+
+    @Test
+    public void testToEpochMilli() {
+        Instant instant = Instant.ofEpochMilli(1620008000123L);
+        Assert.assertEquals(Long.valueOf(1620008000123L), InstantUtil.toEpochMilli(instant));
+        Assert.assertNull(InstantUtil.toEpochMilli(null));
+    }
 }

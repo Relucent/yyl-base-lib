@@ -29,8 +29,14 @@ public class HttpRequestBuilderImpl implements HttpRequest.Builder {
 
     @Override
     public HttpRequestBuilderImpl method(HttpMethod method, BodyPublisher bodyPublisher) {
-        this.method = Objects.requireNonNull(method, "method must not be null");
-        this.bodyPublisher = bodyPublisher == null ? BodyPublishers.noBody() : bodyPublisher;
+        Objects.requireNonNull(method, "method must not be null");
+        BodyPublisher publisher = bodyPublisher == null ? BodyPublishers.noBody() : bodyPublisher;
+        // GET/HEAD 等无请求体语义的方法不允许携带非空 body：HttpURLConnection 在 setDoOutput(true) 时会把 GET 静默改成 POST
+        if (!method.hasBody() && publisher.contentLength() != 0) {
+            throw new IllegalArgumentException("method " + method.name() + " does not support a request body");
+        }
+        this.method = method;
+        this.bodyPublisher = publisher;
         return this;
     }
 

@@ -1,16 +1,24 @@
 package com.github.relucent.base.common.time;
 
+import java.text.SimpleDateFormat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.GregorianCalendar;
 
+import com.github.relucent.base.common.lang.ObjectUtil;
+
 /**
- * 日历工具类
+ * 日历工具类<br>
+ * 注意：{@link Calendar} 自带时区（{@link Calendar#getTimeZone()}），其年月日等字段是在该时区下展开的墙上时间，
+ * 而 {@link Calendar#getTimeInMillis()} 是 UTC 毫秒值、与时区无关。<br>
+ * 本类中解析与格式化均沿用日历自身时区，不会改用系统默认时区。
  */
 public class CalendarUtil {
 
@@ -63,13 +71,96 @@ public class CalendarUtil {
 	}
 
 	/**
+	 * 转换日历对象为毫秒时间戳（自 1970-01-01T00:00:00.000Z 起的毫秒数）
+	 * @param calendar 日历对象
+	 * @return 毫秒时间戳，日历对象为 {@code null} 时返回 {@code null}
+	 */
+	public static Long toEpochMilli(Calendar calendar) {
+		return calendar == null ? null : calendar.getTimeInMillis();
+	}
+
+	/**
+	 * 解析日期字符串为日历对象<br>
+	 * 日期文本的解析规则见 {@link DateTimeParser#parse(String)}：文本自带偏移或时区时以文本为准，
+	 * 不带时区时使用 {@link ZoneUtil#getDefaultZoneId()} 默认时区；返回的日历时区跟随解析结果。
+	 * @param text 日期字符串
+	 * @return 日历对象
+	 * @throws DateTimeParseException 文本为空或无法解析时抛出
+	 */
+	public static Calendar parse(String text) {
+		return GregorianCalendar.from(DateTimeParser.parse(text));
+	}
+
+	/**
+	 * 解析日期字符串为日历对象<br>
+	 * 日期文本的解析规则见 {@link DateTimeParser#parse(String, ZoneId)}。
+	 * @param text   日期字符串
+	 * @param zoneId 文本不带时区时使用的时区ID，为 {@code null} 时使用 {@link ZoneUtil#getDefaultZoneId()} 默认时区
+	 * @return 日历对象
+	 * @throws DateTimeParseException 文本为空或无法解析时抛出
+	 */
+	public static Calendar parse(String text, ZoneId zoneId) {
+		ZoneId defaultZoneId = ObjectUtil.defaultIfNull(zoneId, ZoneUtil.getDefaultZoneId());
+		return GregorianCalendar.from(DateTimeParser.parse(text, defaultZoneId));
+	}
+
+	/**
+	 * 格式化日历对象为ISO格式字符串，格式为 {@code yyyy-MM-dd'T'HH:mm:ss}<br>
+	 * 使用日历自身的时区（{@link Calendar#getTimeZone()}）进行格式化。
+	 * @param calendar 日历对象
+	 * @return 日期时间字符串，日历对象为 {@code null} 时返回 {@code null}
+	 */
+	public static String format(Calendar calendar) {
+		return format(calendar, DateUtil.ISO8601_FORMAT);
+	}
+
+	/**
+	 * 格式化日历对象为日期时间字符串 {@code yyyy-MM-dd HH:mm:ss}<br>
+	 * 使用日历自身的时区（{@link Calendar#getTimeZone()}）进行格式化。
+	 * @param calendar 日历对象
+	 * @return 日期时间字符串，日历对象为 {@code null} 时返回 {@code null}
+	 */
+	public static String formatDateTime(Calendar calendar) {
+		return format(calendar, DateUtil.DATETIME_FORMAT);
+	}
+
+	/**
+	 * 格式化日历对象为日期字符串 {@code yyyy-MM-dd}<br>
+	 * 使用日历自身的时区（{@link Calendar#getTimeZone()}）进行格式化。
+	 * @param calendar 日历对象
+	 * @return 日期字符串，日历对象为 {@code null} 时返回 {@code null}
+	 */
+	public static String formatDate(Calendar calendar) {
+		return format(calendar, DateUtil.DATE_FORMAT);
+	}
+
+	/**
+	 * 格式化日历对象<br>
+	 * 使用日历自身的时区（{@link Calendar#getTimeZone()}）进行格式化，不随系统默认时区变化。
+	 * @param calendar 日历对象
+	 * @param pattern  日期格式
+	 * @return 日期时间字符串，日历对象为 {@code null} 时返回 {@code null}
+	 */
+	public static String format(Calendar calendar, String pattern) {
+		if (calendar == null) {
+			return null;
+		}
+		// SimpleDateFormat 不是线程安全的，因此每次调用都新建实例，不要优化为静态缓存
+		SimpleDateFormat format = new SimpleDateFormat(pattern);
+		// 日历字段按其自身时区展开，格式化时必须沿用该时区，不能用系统默认时区
+		format.setTimeZone(calendar.getTimeZone());
+		return format.format(calendar.getTime());
+	}
+
+	/**
 	 * 得到某一时间指定周期的起始时间
 	 * @param calendar 指定的时间
 	 * @param unit     指定的单位类型
 	 * @return 指定时间指定周期的起始时间
 	 */
 	public static Calendar getBegin(Calendar calendar, DateUnit unit) {
-		Calendar begin = Calendar.getInstance();
+		// 结果日历沿用入参日历的时区，避免跨时区时字段与瞬时值错位
+		Calendar begin = Calendar.getInstance(calendar.getTimeZone());
 		switch (unit) {
 		case YEAR: {// 年
 			int year = calendar.get(Calendar.YEAR);
@@ -160,7 +251,8 @@ public class CalendarUtil {
 	 * @return 指定时间指定周期的結束时间
 	 */
 	public static Calendar getEnd(Calendar calendar, DateUnit unit) {
-		Calendar end = Calendar.getInstance();
+		// 结果日历沿用入参日历的时区，避免跨时区时字段与瞬时值错位
+		Calendar end = Calendar.getInstance(calendar.getTimeZone());
 		switch (unit) {
 		case YEAR: { // 年
 			int year = calendar.get(Calendar.YEAR);

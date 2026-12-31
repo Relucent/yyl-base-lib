@@ -15,6 +15,10 @@ import java.util.TreeSet;
 import com.github.relucent.base.common.collection.CollectionUtil;
 import com.github.relucent.base.common.convert.ConvertUtil;
 
+/**
+ * HTTP 头信息集合。<br>
+ * 头名称大小写不敏感；构建后不可变，头值列表同样不可修改。<br>
+ */
 public class HttpHeaders {
 
     private static final HttpHeaders NO_HEADERS = new HttpHeaders(Collections.emptyMap());
@@ -94,7 +98,9 @@ public class HttpHeaders {
                 }
                 notAdded.add(headerName.toLowerCase(Locale.ROOT));
             } else {
-                if (other.put(headerName, headerValues) != null) {
+                // 头值列表必须包装为不可修改视图，避免调用方通过 allValues()/map() 反改 HttpHeaders 内部状态
+                List<String> immutableValues = Collections.unmodifiableList(headerValues);
+                if (other.put(headerName, immutableValues) != null) {
                     throw new IllegalArgumentException("duplicate key: " + headerName);
                 }
             }

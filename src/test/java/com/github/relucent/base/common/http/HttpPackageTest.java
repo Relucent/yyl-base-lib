@@ -264,19 +264,21 @@ public class HttpPackageTest {
 	}
 
 	@Test
-	public void testHttpClientFollowsRedirectByDefault() throws IOException {
+	public void testHttpClientDoesNotFollowRedirectByDefault() throws IOException {
+		// 默认不跟随重定向，与 JDK21 HttpClient 的 Redirect.NEVER 对齐：3xx 原样返回
 		HttpClient client = HttpClient.newHttpClient();
 		HttpResponse<String> resp = client.send(HttpRequest.newBuilder().uri(base + "/redirect").GET().build(),
 				HttpResponse.BodyHandlers.ofString());
-		assertEquals(200, resp.statusCode());
+		assertEquals(302, resp.statusCode());
 	}
 
 	@Test
-	public void testHttpClientNoFollowRedirect() throws IOException {
-		HttpClient client = HttpClient.newBuilder().followRedirects(false).build();
+	public void testHttpClientFollowsRedirectWhenEnabled() throws IOException {
+		HttpClient client = HttpClient.newBuilder().followRedirects(true).build();
 		HttpResponse<String> resp = client.send(HttpRequest.newBuilder().uri(base + "/redirect").GET().build(),
 				HttpResponse.BodyHandlers.ofString());
-		assertEquals(302, resp.statusCode());
+		assertEquals(200, resp.statusCode());
+		assertEquals("hello", resp.body());
 	}
 
 	// ============================ HttpHeaders ============================

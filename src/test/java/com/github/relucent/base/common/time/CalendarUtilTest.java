@@ -1,6 +1,11 @@
 package com.github.relucent.base.common.time;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Calendar;
+import java.util.TimeZone;
 
 import org.junit.Assert;
 import org.junit.Test;
@@ -298,5 +303,104 @@ public class CalendarUtilTest {
         Assert.assertEquals(3, DateUnit.MONTH.ordinal());
         Assert.assertEquals(4, DateUnit.DATE.ordinal());
         Assert.assertEquals(7, DateUnit.SECOND.ordinal());
+    }
+
+    // ==============================parse / format / toEpochMilli==========================================
+
+    @Test
+    public void testParse() {
+        ZoneUtil.setDefaultZoneId(ZoneId.of("Asia/Shanghai"));
+        try {
+            Calendar calendar = CalendarUtil.parse("2026-1-2 1:2:3");
+            Assert.assertEquals(2026, calendar.get(Calendar.YEAR));
+            Assert.assertEquals(Calendar.JANUARY, calendar.get(Calendar.MONTH));
+            Assert.assertEquals(2, calendar.get(Calendar.DATE));
+            Assert.assertEquals(1, calendar.get(Calendar.HOUR_OF_DAY));
+            Assert.assertEquals(2, calendar.get(Calendar.MINUTE));
+            Assert.assertEquals(3, calendar.get(Calendar.SECOND));
+            Assert.assertEquals(ZoneId.of("Asia/Shanghai"), calendar.getTimeZone().toZoneId());
+            long expected = LocalDateTime.of(2026, 1, 2, 1, 2, 3)//
+                    .atZone(ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli();
+            Assert.assertEquals(expected, calendar.getTimeInMillis());
+        } finally {
+            ZoneUtil.setDefaultZoneId(null);
+        }
+    }
+
+    @Test
+    public void testParseWithZoneInText() {
+        // 文本自带偏移时以文本为准，忽略默认时区
+        ZoneUtil.setDefaultZoneId(ZoneId.of("Asia/Shanghai"));
+        try {
+            Calendar calendar = CalendarUtil.parse("2026-01-02T03:04:05+08:00");
+            Assert.assertEquals(Instant.parse("2026-01-01T19:04:05Z").toEpochMilli(), calendar.getTimeInMillis());
+            Assert.assertEquals(8 * 60 * 60 * 1000, calendar.getTimeZone().getRawOffset());
+            Assert.assertEquals(3, calendar.get(Calendar.HOUR_OF_DAY));
+        } finally {
+            ZoneUtil.setDefaultZoneId(null);
+        }
+    }
+
+    @Test
+    public void testParseWithZoneId() {
+        ZoneUtil.setDefaultZoneId(ZoneId.of("Asia/Shanghai"));
+        try {
+            Calendar utc = CalendarUtil.parse("2026-01-02 03:04:05", ZoneId.of("UTC"));
+            Assert.assertEquals(Instant.parse("2026-01-02T03:04:05Z").toEpochMilli(), utc.getTimeInMillis());
+            Assert.assertEquals(3, utc.get(Calendar.HOUR_OF_DAY));
+
+            Calendar fallback = CalendarUtil.parse("2026-01-02 03:04:05", (ZoneId) null);
+            Assert.assertEquals(ZoneId.of("Asia/Shanghai"), fallback.getTimeZone().toZoneId());
+            Assert.assertEquals(Instant.parse("2026-01-01T19:04:05Z").toEpochMilli(), fallback.getTimeInMillis());
+        } finally {
+            ZoneUtil.setDefaultZoneId(null);
+        }
+    }
+
+    @Test
+    public void testParseInvalid() {
+        Assert.assertThrows(DateTimeParseException.class, () -> CalendarUtil.parse("2025-13-40"));
+        Assert.assertThrows(DateTimeParseException.class, () -> CalendarUtil.parse("not-a-date"));
+    }
+
+    @Test
+    public void testFormatUsesCalendarTimeZone() {
+        // 日历自身时区为 UTC，与默认时区（上海）不同时，格式化结果必须按日历自身时区输出
+        ZoneUtil.setDefaultZoneId(ZoneId.of("Asia/Shanghai"));
+        try {
+            Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+            calendar.setTimeInMillis(Instant.parse("2026-01-02T03:04:05Z").toEpochMilli());
+            Assert.assertEquals("2026-01-02T03:04:05", CalendarUtil.format(calendar));
+            Assert.assertEquals("2026-01-02 03:04:05", CalendarUtil.formatDateTime(calendar));
+            Assert.assertEquals("2026-01-02", CalendarUtil.formatDate(calendar));
+            Assert.assertEquals("2026/01/02 03:04", CalendarUtil.format(calendar, "yyyy/MM/dd HH:mm"));
+        } finally {
+            ZoneUtil.setDefaultZoneId(null);
+        }
+    }
+
+    @Test
+    public void testFormatNull() {
+        Assert.assertNull(CalendarUtil.format(null));
+        Assert.assertNull(CalendarUtil.formatDateTime(null));
+        Assert.assertNull(CalendarUtil.formatDate(null));
+        Assert.assertNull(CalendarUtil.format(null, DateUtil.DATE_FORMAT));
+    }
+
+    @Test
+    public void testToEpochMilli() {
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTimeInMillis(1700000000000L);
+        Assert.assertEquals(Long.valueOf(1700000000000L), CalendarUtil.toEpochMilli(calendar));
+        Assert.assertNull(CalendarUtil.toEpochMilli(null));
+    }
+
+    @Test
+    public void testGetBeginKeepsTimeZone() {
+        Calendar source = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        source.set(2026, Calendar.SEPTEMBER, 11, 17, 11, 12);
+        Calendar begin = CalendarUtil.getBegin(source, DateUnit.DATE);
+        Assert.assertEquals("UTC", begin.getTimeZone().getID());
+        Assert.assertEquals(Instant.parse("2026-09-11T00:00:00Z").toEpochMilli(), begin.getTimeInMillis());
     }
 }

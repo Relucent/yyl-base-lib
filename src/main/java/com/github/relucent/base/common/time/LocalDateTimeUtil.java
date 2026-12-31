@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAccessor;
 import java.util.Date;
@@ -82,7 +83,7 @@ public class LocalDateTimeUtil {
 	/**
 	 * 转换日期时间为毫秒（默认时区）
 	 * @param datetime 日期时间类型 {@code LocalDateTime}
-	 * @return 毫秒
+	 * @return 毫秒，日期时间为 {@code null} 时返回 {@code null}
 	 */
 	public static Long toEpochMilli(LocalDateTime datetime) {
 		return toEpochMilli(datetime, ZoneUtil.getDefaultZoneId());
@@ -92,9 +93,12 @@ public class LocalDateTimeUtil {
 	 * 转换日期时间为毫秒
 	 * @param datetime 日期时间类型 {@code LocalDateTime}
 	 * @param zoneId   时区ID
-	 * @return 毫秒
+	 * @return 毫秒，日期时间为 {@code null} 时返回 {@code null}
 	 */
 	public static Long toEpochMilli(LocalDateTime datetime, ZoneId zoneId) {
+		if (datetime == null) {
+			return null;
+		}
 		Instant instant = datetime.atZone(zoneId).toInstant();
 		return instant.toEpochMilli();
 	}
@@ -143,12 +147,13 @@ public class LocalDateTimeUtil {
 
 	/**
 	 * 解析日期格式字符串<br>
-	 * 会通过尝试各种不同时间格式的解析器来解析时间字符串，如果最终依旧无法解析则返回{@code null}
+	 * 解析规则见 {@link DateTimeParser#parse(String)}，结果取本地日期时间部分。
 	 * @param text 时间文本
-	 * @return 带时区的日期时间对象{@code LocalDateTime}
+	 * @return 日期时间对象{@code LocalDateTime}
+	 * @throws DateTimeParseException 文本为空或无法解析时抛出
 	 */
 	public static LocalDateTime parse(String text) {
-		return TemporalAccessorUtil.toLocalDateTime(TemporalAccessorUtil.parse(text));
+		return DateTimeParser.parse(text).toLocalDateTime();
 	}
 
 	// ==============================ToolMethods======================================

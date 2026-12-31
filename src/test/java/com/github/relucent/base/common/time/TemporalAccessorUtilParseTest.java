@@ -1,7 +1,10 @@
 package com.github.relucent.base.common.time;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoField;
@@ -223,9 +226,32 @@ public class TemporalAccessorUtilParseTest {
     }
 
     @Test
+    public void testParseTextZoneOverridesDefaultZone() {
+        ZoneUtil.setDefaultZoneId(ZoneId.of("America/New_York"));
+        Assert.assertEquals(Instant.parse("2026-01-01T17:02:03Z"),
+                TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("2026-1-2T1:2:3+0800")));
+        Assert.assertEquals(Instant.parse("2026-01-01T17:02:03Z"),
+                TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("2026-1-2T1:2:3[Asia/Shanghai]")));
+        // 仅日期带偏移：时间补 00:00:00，日期按字符串偏移换算，不受默认时区影响
+        Assert.assertEquals(Instant.parse("2026-01-01T16:00:00Z"),
+                TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("2026-01-02+08:00")));
+        // 文本不带时区：按默认时区补齐
+        Assert.assertEquals(Instant.parse("2026-01-02T06:02:03Z"),
+                TemporalAccessorUtil.toInstant(TemporalAccessorUtil.parse("2026-1-2 1:2:3")));
+    }
+
+    @Test
     public void testParseInvalidValuesReturnNull() {
         Assert.assertNull(TemporalAccessorUtil.parse("2025-13-40"));
         Assert.assertNull(TemporalAccessorUtil.parse("2025-11-14 25:00:00"));
         Assert.assertNull(TemporalAccessorUtil.parse("2025/11/14T1:2:99"));
+    }
+
+    @Test
+    public void testToInstantLocalTimeUsesEpochDate() {
+        // 仅时间的时间对象统一按 1970-01-01 补全日期
+        ZoneUtil.setDefaultZoneId(ZoneIdConstant.UTC);
+        Assert.assertEquals(Instant.parse("1970-01-01T17:00:00Z"),
+                TemporalAccessorUtil.toInstant(LocalTime.of(17, 0)));
     }
 }

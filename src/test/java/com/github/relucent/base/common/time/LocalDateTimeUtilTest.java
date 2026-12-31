@@ -1,6 +1,7 @@
 package com.github.relucent.base.common.time;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 
 import org.junit.Assert;
@@ -34,4 +35,26 @@ public class LocalDateTimeUtilTest {
         }
     }
 
+    @Test
+    public void testParseByDateTimeParser() {
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 1, 2, 3), LocalDateTimeUtil.parse("2026-1-2 1:2:3"));
+        Assert.assertThrows(DateTimeParseException.class, () -> LocalDateTimeUtil.parse("2025-13-40"));
+    }
+
+    @Test
+    public void testToEpochMilli() {
+        ZoneUtil.setDefaultZoneId(java.time.ZoneId.of("Asia/Shanghai"));
+        try {
+            LocalDateTime datetime = LocalDateTime.of(2026, 1, 2, 1, 2, 3);
+            long expected = LocalDateTime.of(2026, 1, 2, 1, 2, 3)//
+                    .atZone(java.time.ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli();
+            Assert.assertEquals(Long.valueOf(expected), LocalDateTimeUtil.toEpochMilli(datetime));
+            Assert.assertEquals(Long.valueOf(expected),
+                    LocalDateTimeUtil.toEpochMilli(datetime, java.time.ZoneId.of("Asia/Shanghai")));
+            Assert.assertNull(LocalDateTimeUtil.toEpochMilli(null));
+            Assert.assertNull(LocalDateTimeUtil.toEpochMilli(null, java.time.ZoneId.of("Asia/Shanghai")));
+        } finally {
+            ZoneUtil.setDefaultZoneId(null);
+        }
+    }
 }

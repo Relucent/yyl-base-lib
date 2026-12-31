@@ -163,7 +163,7 @@ public class StringUtil {
     }
 
     /**
-     * 返回传入的字符串，或者如果字符串为空白、空字符串("")或{@code null}，则返回默认字符串{@code defaultString}.
+     * 返回传入的字符串，或者如果字符串为空白、空字符串("")或{@code null}，则返回默认字符串{@code defaultStr}.
      * 
      * <pre>
      * StringUtil.defaultIfBlank(null, "NULL")  = "NULL"
@@ -173,12 +173,12 @@ public class StringUtil {
      * StringUtil.defaultIfBlank("", null)      = null
      * </pre>
      * 
-     * @param str           要检查的字符串
+     * @param str        要检查的字符串
      * @param defaultString 默认字符串
      * @return 传入的字符串，如果是空白、空字符串("")或{@code null}，则返回默认字符串{@code defaultString}.
      */
-    public static <T extends CharSequence> T defaultIfBlank(final T str, final T defaultStr) {
-        return StringUtil.isBlank(str) ? defaultStr : str;
+    public static <T extends CharSequence> T defaultIfBlank(final T str, final T defaultString) {
+        return StringUtil.isBlank(str) ? defaultString : str;
     }
 
     /**

@@ -1,7 +1,10 @@
 package com.github.relucent.base.common.time;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAccessor;
 
 import org.junit.Assert;
@@ -42,5 +45,20 @@ public class OffsetDateTimeUtilTest {
             Assert.assertEquals("formatter=" + formatter + ", text=" + text, //
                     expectedMillis, actual.toInstant().toEpochMilli());
         }
+    }
+
+    @Test
+    public void testParseByDateTimeParser() {
+        OffsetDateTime odt = OffsetDateTimeUtil.parse("2026-1-2T1:2:3+0800");
+        Assert.assertEquals(LocalDateTime.of(2026, 1, 2, 1, 2, 3), odt.toLocalDateTime());
+        Assert.assertEquals(ZoneOffset.ofHours(8), odt.getOffset());
+        Assert.assertThrows(DateTimeParseException.class, () -> OffsetDateTimeUtil.parse("2025-13-40"));
+    }
+
+    @Test
+    public void testToEpochMilli() {
+        OffsetDateTime odt = OffsetDateTime.parse("2026-01-02T03:04:05+08:00");
+        Assert.assertEquals(Long.valueOf(odt.toInstant().toEpochMilli()), OffsetDateTimeUtil.toEpochMilli(odt));
+        Assert.assertNull(OffsetDateTimeUtil.toEpochMilli(null));
     }
 }

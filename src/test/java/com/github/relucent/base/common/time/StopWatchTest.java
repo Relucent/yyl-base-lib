@@ -217,4 +217,31 @@ public class StopWatchTest {
         stopWatch.stop();
         Assert.assertEquals(2, stopWatch.getTaskCount());
     }
+
+    @Test
+    public void testRestartWhenRunningStopsAndStarts() {
+        StopWatch stopWatch = new StopWatch("重启");
+        stopWatch.start("任务01");
+        busyWait(5);
+        stopWatch.restart("任务02");
+
+        Assert.assertTrue(stopWatch.isRunning());
+        Assert.assertEquals("任务02", stopWatch.currentTaskName());
+        Assert.assertEquals(1, stopWatch.getTaskCount());
+        Assert.assertEquals("任务01", stopWatch.getLastTaskName());
+
+        stopWatch.stop();
+        Assert.assertEquals(2, stopWatch.getTaskCount());
+        Assert.assertEquals("任务02", stopWatch.getLastTaskName());
+    }
+
+    @Test
+    public void testRestartWhenNotRunningStarts() {
+        StopWatch stopWatch = new StopWatch();
+        stopWatch.restart();
+        Assert.assertTrue(stopWatch.isRunning());
+        Assert.assertEquals("", stopWatch.currentTaskName());
+        stopWatch.stop();
+        Assert.assertEquals(1, stopWatch.getTaskCount());
+    }
 }

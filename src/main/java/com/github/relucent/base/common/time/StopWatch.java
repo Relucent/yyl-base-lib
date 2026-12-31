@@ -111,6 +111,28 @@ public class StopWatch {
 	}
 
 	/**
+	 * 重新开始一项未命名的任务<br>
+	 * 当前有正在运行的任务时，先调用 {@link #stop()} 结束并计入任务列表，再开始新任务；未运行时直接开始。
+	 * @see #restart(String)
+	 */
+	public void restart() {
+		restart(StringConstant.EMPTY);
+	}
+
+	/**
+	 * 重新开始一项命名任务<br>
+	 * 当前有正在运行的任务时，先调用 {@link #stop()} 结束并计入任务列表，再开始新任务；未运行时直接开始。
+	 * @param taskName 任务名称
+	 * @see #restart()
+	 */
+	public void restart(String taskName) {
+		if (isRunning()) {
+			stop();
+		}
+		start(taskName);
+	}
+
+	/**
 	 * 停止当前任务<br>
 	 * 如果调用计时方法时没有调用至少一对 {@code start()} / {@code stop()} 方法，则结果是未定义的。<br>
 	 * @see #start()

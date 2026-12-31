@@ -14,7 +14,10 @@ import java.time.MonthDay;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.Period;
+import java.time.Year;
+import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.chrono.Era;
 import java.time.temporal.TemporalAccessor;
@@ -43,6 +46,7 @@ import com.github.relucent.base.common.convert.impl.StringConverter;
 import com.github.relucent.base.common.convert.impl.TemporalAccessorConverter;
 import com.github.relucent.base.common.convert.impl.TimeZoneConverter;
 import com.github.relucent.base.common.convert.impl.ZoneIdConverter;
+import com.github.relucent.base.common.convert.impl.ZoneOffsetConverter;
 
 /**
  * 类型转换管理器<br>
@@ -124,12 +128,15 @@ public class ConverterManager {
 		defaultConverters.put(Month.class, TemporalAccessorConverter.INSTANCE);
 		defaultConverters.put(MonthDay.class, TemporalAccessorConverter.INSTANCE);
 		defaultConverters.put(Era.class, TemporalAccessorConverter.INSTANCE);
+		defaultConverters.put(YearMonth.class, TemporalAccessorConverter.INSTANCE);
+		defaultConverters.put(Year.class, TemporalAccessorConverter.INSTANCE);
 		//
 		defaultConverters.put(Period.class, PeriodConverter.INSTANCE);
 		defaultConverters.put(Duration.class, DurationConverter.INSTANCE);
 
 		// 其它类型
 		defaultConverters.put(ZoneId.class, ZoneIdConverter.INSTANCE);
+		defaultConverters.put(ZoneOffset.class, ZoneOffsetConverter.INSTANCE);
 		defaultConverters.put(TimeZone.class, TimeZoneConverter.INSTANCE);
 		defaultConverters.put(Locale.class, LocaleConverter.INSTANCE);
 	}

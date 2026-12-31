@@ -56,7 +56,7 @@ import com.github.relucent.base.common.lang.NoOpFunctionFactory.NoOpSupplier;
 import com.github.relucent.base.common.reflect.TypeUtil;
 
 /**
- * <h3>{@code Class}对象工具类</h3><br>
+ * {@code Class}对象工具类。<br>
  * @author YYL
  */
 public class ClassUtil {

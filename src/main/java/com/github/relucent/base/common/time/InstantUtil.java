@@ -43,4 +43,13 @@ public class InstantUtil {
     public static Instant toInstant(Long epochMilli) {
         return epochMilli == null ? null : Instant.ofEpochMilli(epochMilli);
     }
+
+    /**
+     * 转换时间戳对象为毫秒时间戳（自 1970-01-01T00:00:00Z 起的毫秒数）
+     * @param instant 时间戳对象
+     * @return 毫秒时间戳，时间戳对象为 {@code null} 时返回 {@code null}
+     */
+    public static Long toEpochMilli(Instant instant) {
+        return instant == null ? null : instant.toEpochMilli();
+    }
 }

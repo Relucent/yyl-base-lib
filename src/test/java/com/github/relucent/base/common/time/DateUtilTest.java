@@ -4,13 +4,16 @@ import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -42,7 +45,11 @@ public class DateUtilTest {
                 "yyyyMMdd", //
                 "yyyyMM", //
                 "yyyy")) {
-            DateFormat formater = new SimpleDateFormat(pattern);
+            DateFormat formater = new SimpleDateFormat(pattern, Locale.ENGLISH);
+            if (pattern.contains("zzz")) {
+                // CST 在英文缩写中有歧义，固定为 UTC 避免解析到别的时区
+                formater.setTimeZone(TimeZone.getTimeZone("UTC"));
+            }
             String source = formater.format(now);
             Date date = formater.parse(source);
             sample.put(source, date);
@@ -258,8 +265,55 @@ public class DateUtilTest {
                 DateUtil.format(DateUtil.parseDate("202611", utc), DateUtil.DATETIME_FORMAT, utc));
         Assert.assertEquals("2026-01-01 00:00:00",
                 DateUtil.format(DateUtil.parseDate("2026", utc), DateUtil.DATETIME_FORMAT, utc));
-        // 非法日期回退 SimpleDateFormat 宽松解析
-        Assert.assertNotNull(DateUtil.parseDate("2025-13-40", utc));
+        // 非法日期不再回退宽松解析，直接返回 null
+        Assert.assertNull(DateUtil.parseDate("2025-13-40", utc));
+    }
+
+    @Test
+    public void testParseDateTextZoneOverridesZoneId() {
+        // 文本自带时区/偏移时以字符串为准，忽略 zoneId 与全局默认时区
+        ZoneUtil.setDefaultZoneId(ZoneId.of("America/New_York"));
+        ZoneId zoneId = ZoneId.of("Asia/Tokyo");
+        String[] samples = {
+            "2024-09-11T17:00:00Z", //
+            "2024-09-11T17:00:00+08:00", //
+            "2024-09-11 17:00:00+0800", //
+            "2024-9-11 17:00:00+08", //
+            "2024-09-11T17:00:00[Asia/Shanghai]", //
+            "2024-09-11T17:00:00+08:00[Asia/Shanghai]", //
+            "2024-09-11+08:00", //
+            "17:00:00+08:00", //
+            "2024-09-11T09:30:00.000Z" //
+        };
+        String[] expected = {
+            "2024-09-11T17:00:00Z", //
+            "2024-09-11T09:00:00Z", //
+            "2024-09-11T09:00:00Z", //
+            "2024-09-11T09:00:00Z", //
+            "2024-09-11T09:00:00Z", //
+            "2024-09-11T09:00:00Z", //
+            "2024-09-10T16:00:00Z", //
+            "1970-01-01T09:00:00Z", //
+            "2024-09-11T09:30:00Z" //
+        };
+        for (int i = 0; i < samples.length; i++) {
+            Date date = DateUtil.parseDate(samples[i], zoneId);
+            Assert.assertNotNull(samples[i], date);
+            Assert.assertEquals(samples[i], Instant.parse(expected[i]), date.toInstant());
+        }
+        // 文本不带时区：按显式 zoneId 补齐
+        Assert.assertEquals(Instant.parse("2024-09-11T08:00:00Z"),
+                DateUtil.parseDate("2024-09-11 17:00:00", zoneId).toInstant());
+        // 文本不带时区：按全局默认时区补齐
+        Assert.assertEquals(Instant.parse("2024-09-11T21:00:00Z"),
+                DateUtil.parseDate("2024-09-11 17:00:00").toInstant());
+    }
+
+    @Test
+    public void testToEpochMilli() {
+        Date date = new Date(1700000000000L);
+        Assert.assertEquals(Long.valueOf(1700000000000L), DateUtil.toEpochMilli(date));
+        Assert.assertNull(DateUtil.toEpochMilli(null));
     }
 
     /** 以日历字段方式断言时间，避免测试依赖运行环境的默认时区 */

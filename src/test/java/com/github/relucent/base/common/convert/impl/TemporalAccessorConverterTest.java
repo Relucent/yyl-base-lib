@@ -7,7 +7,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
 import java.time.OffsetDateTime;
+import java.time.Year;
+import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.chrono.Era;
 import java.time.chrono.IsoEra;
@@ -134,8 +137,53 @@ public class TemporalAccessorConverterTest {
 		ZonedDateTime result = (ZonedDateTime) TemporalAccessorConverter.INSTANCE.convert("2023-01-01T00:00:00Z",
 				ZonedDateTime.class);
 		Assert.assertNotNull(result);
-		// 只比较日期,避免默认时区转换带来的小时差异
-		Assert.assertEquals(LocalDate.of(2023, 1, 1), result.toLocalDate());
+		Assert.assertEquals(ZonedDateTime.of(2023, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC), result);
+	}
+
+	@Test
+	public void testConvertStringKeepsOffsetAndZone() {
+		ZonedDateTime result = (ZonedDateTime) TemporalAccessorConverter.INSTANCE.convert(
+				"2025-11-14T17:00:00+08:00", ZonedDateTime.class);
+		Assert.assertEquals(ZonedDateTime.of(2025, 11, 14, 17, 0, 0, 0, ZoneOffset.ofHours(8)), result);
+
+		OffsetDateTime offsetDateTime = (OffsetDateTime) TemporalAccessorConverter.INSTANCE.convert(
+				"2025-11-14T17:00:00+08:00", OffsetDateTime.class);
+		Assert.assertEquals(OffsetDateTime.of(2025, 11, 14, 17, 0, 0, 0, ZoneOffset.ofHours(8)), offsetDateTime);
+
+		LocalDateTime localDateTime = (LocalDateTime) TemporalAccessorConverter.INSTANCE.convert(
+				"2025-11-14T17:00:00+08:00", LocalDateTime.class);
+		Assert.assertEquals(LocalDateTime.of(2025, 11, 14, 17, 0), localDateTime);
+
+		ZonedDateTime zonedResult = (ZonedDateTime) TemporalAccessorConverter.INSTANCE.convert(
+				"2025-11-14T17:00:00+08:00[Asia/Shanghai]", ZonedDateTime.class);
+		Assert.assertEquals(ZoneId.of("Asia/Shanghai"), zonedResult.getZone());
+		Assert.assertEquals(Instant.parse("2025-11-14T09:00:00Z"), zonedResult.toInstant());
+	}
+
+	@Test
+	public void testConvertStringWithoutZoneUsesDefaultZone() {
+		ZoneId original = ZoneUtil.getDefaultZoneId();
+		try {
+			ZoneUtil.setDefaultZoneId(ZoneId.of("Asia/Shanghai"));
+			ZonedDateTime result = (ZonedDateTime) TemporalAccessorConverter.INSTANCE.convert("2025-11-14 17:00:00",
+					ZonedDateTime.class);
+			Assert.assertEquals(ZonedDateTime.of(2025, 11, 14, 17, 0, 0, 0, ZoneId.of("Asia/Shanghai")), result);
+		} finally {
+			ZoneUtil.setDefaultZoneId(original);
+		}
+	}
+
+	@Test
+	public void testConvertToYearMonthAndYear() {
+		Assert.assertEquals(YearMonth.of(2025, 11), ConvertUtil.convert("2025-11", YearMonth.class));
+		Assert.assertEquals(Year.of(2025), ConvertUtil.convert("2025", Year.class));
+		Assert.assertEquals(YearMonth.of(2025, 11),
+				ConvertUtil.convert(LocalDate.of(2025, 11, 14), YearMonth.class));
+		Assert.assertEquals(Year.of(2025), ConvertUtil.convert(LocalDate.of(2025, 11, 14), Year.class));
+		Assert.assertEquals(YearMonth.of(2025, 11),
+				ConvertUtil.convert(Instant.parse("2025-11-14T09:00:00Z"), YearMonth.class));
+		Assert.assertEquals(Year.of(2025), ConvertUtil.convert(Instant.parse("2025-11-14T09:00:00Z"), Year.class));
+		Assert.assertNull(ConvertUtil.convert("not-a-date", YearMonth.class));
 	}
 
 	@Test

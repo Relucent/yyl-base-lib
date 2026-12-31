@@ -9,6 +9,8 @@ import java.time.Month;
 import java.time.MonthDay;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.Year;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.chrono.Era;
@@ -20,7 +22,7 @@ import java.util.Date;
 import com.github.relucent.base.common.convert.BasicConverter;
 import com.github.relucent.base.common.lang.ObjectUtil;
 import com.github.relucent.base.common.lang.StringUtil;
-import com.github.relucent.base.common.time.DateUtil;
+import com.github.relucent.base.common.time.DateTimeParser;
 import com.github.relucent.base.common.time.EraUtil;
 import com.github.relucent.base.common.time.TemporalAccessorUtil;
 import com.github.relucent.base.common.time.ZoneUtil;
@@ -123,6 +125,12 @@ public class TemporalAccessorConverter implements BasicConverter<TemporalAccesso
 			// 时间戳本身不含纪元信息，先按目标时区还原为日期时间再提取
 			return EraUtil.from(instant.atZone(zoneId));
 		}
+		if (Year.class.equals(toType)) {
+			return Year.from(instant.atZone(zoneId));
+		}
+		if (YearMonth.class.equals(toType)) {
+			return YearMonth.from(instant.atZone(zoneId));
+		}
 		if (LocalDateTime.class.equals(toType)) {
 			return LocalDateTime.ofInstant(instant, zoneId);
 		}
@@ -169,6 +177,12 @@ public class TemporalAccessorConverter implements BasicConverter<TemporalAccesso
 		if (Era.class.equals(toType)) {
 			// 不支持纪元字段的时间对象（如 LocalTime）会返回 null，而不是抛出异常
 			return EraUtil.from(temporalAccessor);
+		}
+		if (Year.class.equals(toType)) {
+			return Year.from(temporalAccessor);
+		}
+		if (YearMonth.class.equals(toType)) {
+			return YearMonth.from(temporalAccessor);
 		}
 		if (temporalAccessor instanceof LocalDateTime) {
 			return parseFromLocalDateTime((LocalDateTime) temporalAccessor, toType);
@@ -262,15 +276,8 @@ public class TemporalAccessorConverter implements BasicConverter<TemporalAccesso
 			return MonthDay.parse(text);
 		}
 
-		TemporalAccessor temporalAccessor = TemporalAccessorUtil.parse(text);
-		if (temporalAccessor != null) {
-			return parseFromTemporalAccessor(temporalAccessor, toType);
-		}
-
-		Date date = DateUtil.parseDate(text);
-		if (date != null) {
-			return parseFromInstant(((Date) date).toInstant(), ZoneUtil.getDefaultZoneId(), toType);
-		}
-		return null;
+		// 统一由 DateTimeParser 解析，文本自带的偏移或时区会保留在解析结果中
+		ZonedDateTime zonedDateTime = DateTimeParser.parse(text);
+		return parseFromTemporalAccessor(zonedDateTime, toType);
 	}
 }

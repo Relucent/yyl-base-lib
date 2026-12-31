@@ -2,16 +2,12 @@ package com.github.relucent.base.common.time;
 
 import java.text.DateFormat;
 import java.text.ParseException;
-import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.temporal.ChronoField;
-import java.time.temporal.TemporalAccessor;
-import java.time.temporal.TemporalQueries;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 import java.util.TimeZone;
 
@@ -35,29 +31,6 @@ public class DateUtil {
 	public static final Long MIN_MILLIS = -62135798400000L;
 	/** 9999-12-31T23:59:59 */
 	public static final Long MAX_MILLIS = 253402271999000L;
-
-	/** 零时区格式特殊处理，该格式24个字符 */
-	private static final String ISO_8601_ZERO_ZONE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
-	/** 可解析的日期格式列表 */
-	private static final String[] PARSE_DATE_PATTERNS = { //
-			ISO8601_FORMAT, //
-			DATETIME_FORMAT, //
-			"yyyy-MM-dd'T'HH:mm:ss.SSSZZ", //
-			"yyyy-MM-dd'T'HH:mm:ss.SSS", //
-			"EEE MMM dd HH:mm:ss zzz yyyy", //
-			"yyyy-MM-dd HH:mm:ss.SSS", //
-			"yyyy-MM-dd HH:mm", //
-			"yyyy-MM-dd HH", //
-			"yyyy-MM-dd", //
-			"yyyy-MM", //
-			"d MMM yyyy h:m a", // 30 Jun 2017 2:40 PM
-			"MMM d, yyyy HH:mm", //
-			"MMM d, yyyy", //
-			"MM/dd/yyyy", //
-			"yyyyMMdd", //
-			"yyyyMM", //
-			"yyyy"//
-	};
 
 	// =================================Constructors===========================================
 	/**
@@ -110,20 +83,31 @@ public class DateUtil {
 	}
 
 	/**
-	 * 根据字符串解析日期，支持 ISO、常见非补零格式（如 {@code 26-1-2}、{@code 1:2:3}）、Unix 时间戳等，<br>
-	 * 无法解析时回退到 {@link SimpleDateFormat} 的宽松解析。
+	 * 转换日期对象为毫秒时间戳（自 1970-01-01T00:00:00.000Z 起的毫秒数）
+	 * @param date 日期对象
+	 * @return 毫秒时间戳，日期对象为 {@code null} 时返回 {@code null}
+	 */
+	public static Long toEpochMilli(Date date) {
+		return date == null ? null : date.getTime();
+	}
+
+	/**
+	 * 根据字符串解析日期，支持格式见 {@link DateTimeParser#parse(String)}<br>
+	 * 文本自带时区/偏移时以文本为准，否则按 {@link ZoneUtil#getDefaultZoneId()} 默认时区补齐。
 	 * @param source 日期字符串
-	 * @return 日期对象，如果不能正确解析返回 {@code null}
+	 * @return 日期对象，不能正确解析时返回 {@code null}
 	 */
 	public static Date parseDate(String source) {
 		return parseDate(source, ZoneUtil.getDefaultZoneId());
 	}
 
 	/**
-	 * 根据字符串解析日期
+	 * 根据字符串解析日期，支持格式见 {@link DateTimeParser#parse(String)}<br>
+	 * 文本自带时区/偏移（如 {@code +08:00}、{@code Z}、{@code [Asia/Shanghai]}）时以文本为准，忽略 {@code zoneId}；<br>
+	 * 文本不带时区时才按 {@code zoneId} 补齐（只有时间时补 {@code 1970-01-01}）。
 	 * @param source 日期字符串
 	 * @param zoneId 时区ID，为 {@code null} 时使用 {@link ZoneUtil#getDefaultZoneId()} 默认时区
-	 * @return 日期对象，如果不能正确解析返回 {@code null}
+	 * @return 日期对象，不能正确解析时返回 {@code null}
 	 */
 	public static Date parseDate(String source, ZoneId zoneId) {
 		if (StringUtil.isBlank(source)) {
@@ -131,46 +115,11 @@ public class DateUtil {
 		}
 		ZoneId zone = ObjectUtil.defaultIfNull(zoneId, ZoneUtil.getDefaultZoneId());
 		try {
-			Date date = parseByJavaTime(source.trim(), zone);
-			if (date != null) {
-				return date;
-			}
-			return forceParseDate(source, zone);
-		} catch (ParseException | RuntimeException e) {
-			// 宽容语义：无法解析（含非法模式等运行时异常）时返回 null，与历史行为保持一致
+			ZonedDateTime zonedDateTime = DateTimeParser.parse(source, zone);
+			return Date.from(zonedDateTime.toInstant());
+		} catch (DateTimeParseException e) {
 			return null;
 		}
-	}
-
-	/**
-	 * 使用 java.time 的结构化快速解析，覆盖非补零数字、Unix 时间戳等格式。<br>
-	 * 无法解析时返回 {@code null}，由调用方回退到 SimpleDateFormat 的宽松解析。
-	 * @param source 已 trim 的日期字符串
-	 * @param zoneId 时区
-	 * @return 日期对象，无法解析时返回 {@code null}
-	 */
-	private static Date parseByJavaTime(String source, ZoneId zoneId) {
-		TemporalAccessor temporal;
-		try {
-			temporal = TemporalAccessorUtil.parse(source);
-		} catch (RuntimeException e) {
-			return null;
-		}
-		if (temporal == null) {
-			return null;
-		}
-		if (temporal instanceof Instant || temporal.isSupported(ChronoField.OFFSET_SECONDS)
-				|| temporal.query(TemporalQueries.zoneId()) != null) {
-            return Date.from(TemporalAccessorUtil.toInstant(temporal));
-		}
-		// 文本不含时区：按调用方指定的 zoneId 补齐；只有时间时补 1970-01-01
-		LocalDate date = temporal.isSupported(ChronoField.YEAR) //
-				? TemporalAccessorUtil.toLocalDate(temporal) //
-				: LocalDate.of(1970, 1, 1);
-		LocalTime time = temporal.isSupported(ChronoField.HOUR_OF_DAY) //
-				? TemporalAccessorUtil.toLocalTime(temporal) //
-				: LocalTime.MIDNIGHT;
-		return Date.from(date.atTime(time).atZone(zoneId).toInstant());
 	}
 
 	/**
@@ -329,84 +278,5 @@ public class DateUtil {
 			// 宽容语义：格式化失败（含非法模式等）时返回 null，与历史行为保持一致
 			return null;
 		}
-	}
-
-	/**
-	 * 通过尝试各种不同的解析器来解析表示日期的字符串。<br>
-	 * 解析将依次尝试每个解析模式，只有解析整个输入字符串，解析才会被视为成功，解析器将对解析的日期保持宽容。<br>
-	 * @param source 要分析的日期字符
-	 * @param zoneId 时区
-	 * @return 日期对象
-	 * @throws ParseException 日期无法解析
-	 */
-	private static Date forceParseDate(final String source, ZoneId zoneId) throws ParseException {
-		if (StringUtil.isBlank(source)) {
-			throw new IllegalArgumentException("date string must not be blank");
-		}
-		TimeZone zone = TimeZone.getTimeZone(zoneId);
-
-		SimpleDateFormat parser = new SimpleDateFormat();
-		parser.setLenient(true);
-		parser.setTimeZone(zone);
-
-		ParsePosition pos = new ParsePosition(0);
-		// ISO# yyyy-MM-dd'T'HH:mm:ss.SSSZ (JSON.stringify)
-		if (source.length() == 24 && source.charAt(23) == 'Z') {
-			parser.applyPattern(ISO_8601_ZERO_ZONE_FORMAT);
-			pos.setIndex(0);
-			Date date = parser.parse(source, pos);
-			if (date != null && pos.getIndex() == source.length()) {
-				// 使用 getOffset(instant) 取该时刻实际偏移（含夏令时），避免 DST 部署下静默偏差 1 小时
-				return new Date(date.getTime() + zone.getOffset(date.getTime()));
-			}
-		}
-
-		for (final String parsePattern : PARSE_DATE_PATTERNS) {
-			String pattern = parsePattern;
-			// LANG-530 - need to make sure 'ZZ' output doesn't get passed to SimpleDateFormat
-			if (parsePattern.endsWith("ZZ")) {
-				pattern = pattern.substring(0, pattern.length() - 1);
-			}
-			parser.applyPattern(pattern);
-			pos.setIndex(0);
-			String string = source;
-			// LANG-530 - need to make sure 'ZZ' output doesn't hit SimpleDateFormat as it will ParseException
-			if (parsePattern.endsWith("ZZ")) {
-				int signIdx = indexOfSignChars(string, 0);
-				while (signIdx >= 0) {
-					string = reformatTimezone(string, signIdx);
-					signIdx = indexOfSignChars(string, ++signIdx);
-				}
-			}
-			Date date = parser.parse(string, pos);
-			if (date != null && pos.getIndex() == string.length()) {
-				return date;
-			}
-		}
-		throw new ParseException("Unable to parse the date: " + source, -1);
-	}
-
-	// 重新格式化时区
-	private static String reformatTimezone(String str, int signIdx) {
-		String result = str;
-		if (signIdx >= 0 //
-				&& signIdx + 5 < str.length() //
-				&& Character.isDigit(str.charAt(signIdx + 1)) //
-				&& Character.isDigit(str.charAt(signIdx + 2)) //
-				&& str.charAt(signIdx + 3) == ':' //
-				&& Character.isDigit(str.charAt(signIdx + 4)) //
-				&& Character.isDigit(str.charAt(signIdx + 5))) {
-			result = str.substring(0, signIdx + 3) + str.substring(signIdx + 4);
-		}
-		return result;
-	}
-
-	// 获得符号字符位置
-	private static int indexOfSignChars(String str, int startPos) {
-		int idx = str.indexOf('+', startPos);
-		if (idx != -1) {
-			return idx;
-		}
-		return str.indexOf('-', startPos);
 	}
 }

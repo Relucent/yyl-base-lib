@@ -34,11 +34,14 @@ public class ConverterManagerTest {
         Assert.assertNotNull(manager.lookup(java.time.LocalDateTime.class));
         Assert.assertNotNull(manager.lookup(java.time.LocalDate.class));
         Assert.assertNotNull(manager.lookup(java.time.Instant.class));
+        Assert.assertNotNull(manager.lookup(java.time.YearMonth.class));
+        Assert.assertNotNull(manager.lookup(java.time.Year.class));
         Assert.assertNotNull(manager.lookup(java.time.Duration.class));
         Assert.assertNotNull(manager.lookup(java.time.Period.class));
         // 其它
         Assert.assertNotNull(manager.lookup(java.util.TimeZone.class));
         Assert.assertNotNull(manager.lookup(java.time.ZoneId.class));
+        Assert.assertNotNull(manager.lookup(java.time.ZoneOffset.class));
         Assert.assertNotNull(manager.lookup(java.util.Locale.class));
     }
 
